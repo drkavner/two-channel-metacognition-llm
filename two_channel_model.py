@@ -331,6 +331,111 @@ def fig_reasoning(r):
     fig.savefig(os.path.join(OUT_FIG, "fig2_reasoning.png"), dpi=200); plt.close(fig)
 
 
+# ---------------------------------------------------------------- report
+def f2(v):
+    """Format a value the way the manuscript does: two decimals, no leading zero."""
+    s = f"{abs(v):.2f}".lstrip("0")
+    return ("-" if v < 0 else "") + s
+
+
+def f3(v):
+    s = f"{abs(v):.3f}".lstrip("0")
+    return ("-" if v < 0 else "") + s
+
+
+def sgn(v):
+    return ("+" if v >= 0 else "-") + f2(abs(v))
+
+
+def print_report(r):
+    """Print each simulation with the manuscript section it supports and the
+    values reported there, rounded as in the manuscript. Every value, unrounded,
+    is saved in results.json."""
+    line = "-" * 72
+    print(line)
+    print("Two-channel model of LLM confidence: simulation report")
+    print("Values are rounded as in the manuscript. Unrounded values: results.json")
+    print(line)
+
+    s1 = r["S1_ece_small_sample"]
+    print("\nS1  Small-sample bias in expected calibration error (ECE)")
+    print("    Manuscript: Three Dissociable Dimensions of Metacognitive Performance,")
+    print("    Calibration and Bias")
+    print("    Shows that a perfectly calibrated system looks worse calibrated on")
+    print("    small test sets, so ECE should not be compared across test set sizes.")
+    print("    Mean ECE of a perfectly calibrated system, 10 bins:")
+    for n in [50, 100, 200, 500, 5000]:
+        print(f"      {n:>5} items: {f3(s1[n]['mean'])}")
+    print(f"    95th percentile at 200 items: {f3(s1[200]['q95'])}")
+
+    s2 = {(x["sigma_n"], x["c"]): x for x in r["S2_criterion_vs_sensitivity"]}
+    print("\nS2  Prediction 1: Post-Training Acts on the Criterion")
+    print("    Manuscript: Predictions, Prediction 1, Direction")
+    print("    Shows that shifting the reporting criterion changes bias but not")
+    print("    resolution (AUROC2), whereas reporting noise lowers resolution.")
+    print(f"    Criterion -0.5 to 2.0: bias {sgn(s2[(0.3, -0.5)]['bias'])} to {sgn(s2[(0.3, 2.0)]['bias'])}, "
+          f"AUROC2 stays at {f3(s2[(0.3, -0.5)]['auroc2'])}")
+    print(f"    Reporting noise 0.3 to 1.5: AUROC2 falls to {f3(s2[(1.5, 0.0)]['auroc2'])}")
+    print(f"    Five-category verbal scale, criterion 0.0 to 2.0: AUROC2 "
+          f"{f3(s2[(0.3, 0.0)]['auroc2_verbal5'])} to {f3(s2[(0.3, 2.0)]['auroc2_verbal5'])}")
+
+    s3 = r["S3_mimicry_vs_readout"]
+    print("\nS3  Prediction 2: Resolution Within Levels of Population Difficulty")
+    print("    Manuscript: Predictions, Prediction 2, Direction")
+    print("    Shows that resolution survives stratification by item difficulty under")
+    print("    readout but mostly disappears under imitation (mimicry).")
+    for m in ["model_A", "model_B"]:
+        acc = round(100 * s3[m]["accuracy"])
+        print(f"    Model with {acc}% accuracy, AUROC2 overall / within strata:")
+        print(f"      readout   {f3(s3[m]['readout']['auroc2'])} / {f3(s3[m]['readout']['auroc2_within'])}")
+        print(f"      imitation {f3(s3[m]['mimicry']['auroc2'])} / {f3(s3[m]['mimicry']['auroc2_within'])}")
+    print(f"    Correlation of the two models' verbal confidence across items: "
+          f"imitation r = {f2(s3['between_model_r']['mimicry'])}, readout r = {f2(s3['between_model_r']['readout'])}")
+
+    s4 = r["S4_consensuality"]
+    w, c = s4["consensually_wrong"], s4["consensually_correct"]
+    print("\nS4  Prediction 3: Consensuality")
+    print("    Manuscript: Predictions, Prediction 3, Direction")
+    print("    Shows that confidence based on the model's own evidence is higher for")
+    print("    wrong answers on consensually wrong items, while a verifier's is not.")
+    print("    Consensually wrong items, mean confidence for wrong / correct answers:")
+    print(f"      consistency-based {f2(w['consistency_conf_wrong'])} / {f2(w['consistency_conf_correct'])}")
+    print(f"      token-based       {f2(w['token_conf_wrong'])} / {f2(w['token_conf_correct'])}")
+    print(f"      verifier          {f2(w['verifier_conf_wrong'])} / {f2(w['verifier_conf_correct'])}")
+    print("    Consensually correct items, mean confidence for wrong / correct answers")
+    print("    (all three higher for correct answers):")
+    print(f"      consistency-based {f2(c['consistency_conf_wrong'])} / {f2(c['consistency_conf_correct'])}")
+    print(f"      token-based       {f2(c['token_conf_wrong'])} / {f2(c['token_conf_correct'])}")
+    print(f"      verifier          {f2(c['verifier_conf_wrong'])} / {f2(c['verifier_conf_correct'])}")
+
+    s5 = r["S5_reasoning"]
+    print("\nS5  Prediction 4: Verification and Confirmation in Reasoning")
+    print("    Manuscript: Predictions, Prediction 4, Direction")
+    print("    Shows that reasoning as verification lowers confidence in wrong answers,")
+    print("    whereas reasoning as confirmation raises it and produces overconfidence.")
+    b = s5["baseline"]
+    print(f"    Baseline: bias = {f2(b['bias'])}, AUROC2 = {f3(b['auroc2'])}")
+    for name, label in [("verification", "Verification"), ("confirmation", "Confirmation")]:
+        x = s5[name]
+        print(f"    {label}: confidence change correct {sgn(x['delta_correct'])}, "
+              f"wrong {sgn(x['delta_wrong'])}; bias = {sgn(x['bias'])}, AUROC2 = {f3(x['auroc2'])}")
+
+    s6 = r["S6_control"]
+    print("\nS6  Prediction 5: Control Fails at the Criterion, Not the Monitor")
+    print("    Manuscript: Predictions, Prediction 5, Direction")
+    print("    Shows that a declarative abstention policy loses efficiency as its")
+    print("    criterion shifts toward answering, while its AUROC2 stays the same.")
+    print(f"    Error penalty: {s6['penalty']:g} times the value of a correct answer")
+    print(f"    Answer everything: accuracy {round(100 * s6['forced_accuracy'])}%, score {f2(s6['forced_score'])}")
+    print(f"    Oracle: answers {round(100 * s6['oracle_coverage'])}% of items, accuracy "
+          f"{round(100 * s6['oracle_answered_accuracy'])}%, score {f2(s6['oracle_score'])}")
+    print("    Declarative policy, control efficiency (AUROC2):")
+    for k, lab in [("0.0", "unshifted criterion"), ("1.0", "criterion shifted by 1.0"), ("2.0", "criterion shifted by 2.0")]:
+        p = s6["declarative_policy"][k]
+        print(f"      {lab:<25} {f2(p['control_efficiency'])} ({f3(p['auroc2'])})")
+    print("\n" + line)
+
+
 if __name__ == "__main__":
     results = {
         "S1_ece_small_sample": sim_ece_small_sample(),
@@ -344,4 +449,4 @@ if __name__ == "__main__":
     fig_reasoning(results["S5_reasoning"])
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results.json"), "w") as f:
         json.dump(results, f, indent=2, default=float)
-    print(json.dumps(results, indent=2, default=float))
+    print_report(results)
