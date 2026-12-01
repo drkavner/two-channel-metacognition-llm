@@ -1,6 +1,6 @@
 # Two-channel inferential model of LLM confidence
 
-Companion code for Kavner, A., *A Cognitive Science Framework for Evaluating Metacognition in Large Language Models* (manuscript submitted for publication).
+Companion code for Kavner, A., *Procedural Readout and Declarative Report: A Two-Channel Inferential Theory of Metacognition in Large Language Models* (manuscript submitted for publication).
 
 ## What it does
 
